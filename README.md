@@ -36,6 +36,18 @@ Polling interval (ms) is tunable per-widget in `~/.config/omarchy/shell.json`:
 { "id": "cpu-net", "interval": 2500 }
 ```
 
+## Multiple monitors
+
+The built-in Omarchy bar creates one widget per screen. All of them read
+the same in-memory samples from the plugin service. A manual refresh on
+any screen updates all screens. The collectors still run as short-lived
+processes, at most one per data source at a time.
+
+After upgrading from the widget-only version, restart the shell if the
+service is not yet available. To check on a dual-monitor setup, watch
+`system_info.py` and `net_speed.sh` over several intervals. Each poll
+should start one of each, and both bars should show the same readings.
+
 ## Data sources
 
 - `system_info.py` — pure Python stdlib: `/proc/stat` (CPU), `/proc/meminfo`

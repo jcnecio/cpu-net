@@ -14,14 +14,11 @@ BarWidget {
   id: root
   moduleName: "cpu-net"
 
-  property var sysData: null
-  property var netData: null
+  readonly property var collector: bar?.shell?.serviceFor(root.moduleName) ?? null
+  readonly property var sysData: collector ? collector.sysData : null
+  readonly property var netData: collector ? collector.netData : null
   property bool interactive: true
   property bool concealed: false
-
-  // Resolve the bundled scripts from this plugin's own directory.
-  readonly property string sysScript: Qt.resolvedUrl("system_info.py").toString().replace(/^file:\/\//, "")
-  readonly property string netScript: Qt.resolvedUrl("net_speed.sh").toString().replace(/^file:\/\//, "")
 
   readonly property var parts: {
     var all = Model.sysParts(root.sysData).concat(Model.netParts(root.netData))
@@ -62,11 +59,17 @@ BarWidget {
     if ("hostWidget" in target) target.hostWidget = root
   }
 
-  // ---- Data polling -------------------------------------------------------
+  // All screens share the same layout entry (allowMultiple is false).
+  // The host may inject the bar and settings in either order.
+  function syncSettings() {
+    if (collector) collector.settings = root.settings
+  }
+
+  onCollectorChanged: Qt.callLater(root.syncSettings)
+  onSettingsChanged: Qt.callLater(root.syncSettings)
 
   function refresh() {
-    if (!sysProc.running) sysProc.running = true
-    if (!netProc.running) netProc.running = true
+    if (collector) collector.refresh()
   }
 
   // ---- Custom bar button (multi-color parts, so no single-label WidgetButton)
@@ -101,37 +104,11 @@ BarWidget {
 
   Component.onCompleted: {
     syncClickRegistration()
-    refresh()
+    Qt.callLater(root.syncSettings)
   }
   Component.onDestruction: if (registeredBar && registeredBar.unregisterClickTarget) registeredBar.unregisterClickTarget(root)
 
   onOpenedChanged: if (opened) refresh()
-
-  Timer {
-    id: pollTimer
-    interval: Math.max(1000, Number(root.setting("interval", 2500)) || 2500)
-    running: true
-    repeat: true
-    onTriggered: root.refresh()
-  }
-
-  Process {
-    id: sysProc
-    command: ["python3", root.sysScript]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.sysData = Model.parseJson(text)
-    }
-  }
-
-  Process {
-    id: netProc
-    command: ["bash", root.netScript]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.netData = Model.parseJson(text)
-    }
-  }
 
   Loader {
     id: panelLoader
@@ -147,7 +124,7 @@ BarWidget {
   IpcHandler {
     target: root.moduleName
 
-    function refresh() { root.broadcast("refresh") }
+    function refresh() { root.refresh() }
     function open() { root.open() }
     function close() { root.close() }
     function show() { root.open() }
