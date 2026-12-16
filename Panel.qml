@@ -25,6 +25,7 @@ Panel {
   readonly property var barIdentity: hostWidget || root
 
   readonly property var sys: root.hostWidget ? root.hostWidget.sysData : null
+  readonly property bool needsNetwork: hostWidget ? hostWidget.needsNetwork : false
   readonly property var net: root.hostWidget ? root.hostWidget.netData : null
 
   readonly property bool hasGpu: root.sys
@@ -78,7 +79,7 @@ Panel {
           // ---- Hero: title, uptime, online status
           PanelHero {
             width: parent.width
-            title: "System & Network"
+            title: root.needsNetwork ? "System & Network" : "System"
             meta: root.sys ? root.sys.uptime : "Collecting…"
             detail: root.net && root.net.connected ? "ONLINE" : ""
             iconComponent: Component {
@@ -170,16 +171,19 @@ Panel {
 
           // ---- Network traffic
           PanelSeparator {
+            visible: root.needsNetwork
             foreground: root.contentForeground
           }
 
           PanelSectionHeader {
+            visible: root.needsNetwork
             text: "NETWORK TRAFFIC"
             foreground: root.contentForeground
             fontFamily: root.contentFontFamily
           }
 
           Column {
+            visible: root.needsNetwork
             width: parent.width
             spacing: Style.space(5)
 

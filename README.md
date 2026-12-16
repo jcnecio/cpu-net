@@ -30,11 +30,21 @@ omarchy bar move cpu-net --section right
 
 ## Configure
 
-Polling interval (ms) is tunable per-widget in `~/.config/omarchy/shell.json`:
+Set the polling interval (ms) and the ordered list of bar metrics in `~/.config/omarchy/shell.json`:
 
 ```json
-{ "id": "cpu-net", "interval": 2500 }
+{ "id": "cpu-net", "interval": 2500, "metrics": ["cpu", "memory"] }
 ```
+
+Omit `metrics` for the original order: `["cpu", "gpu", "memory", "download", "upload"]`.
+Choose any subset in any order. For example, `["download", "upload", "cpu"]`
+puts network rates first. Duplicates and unknown names are ignored. An empty
+or invalid list falls back to the defaults. Unavailable GPU data is skipped.
+Vertical bars show the first available metric.
+
+The tooltip and panel keep the full system details. If neither network rate
+is selected, the widget skips `net_speed.sh` (including ping) and hides the
+network section. Selecting either rate enables the full network details.
 
 ## Data sources
 

@@ -72,15 +72,38 @@ function blockBar(percent, length) {
   return s
 }
 
+// Keep the original order for existing configs and malformed settings.
+const DEFAULT_METRICS = ["cpu", "gpu", "memory", "download", "upload"]
+
+function metricList(value) {
+  if (!Array.isArray(value)) return DEFAULT_METRICS
+  var keys = value.filter(function(key, i) {
+    return DEFAULT_METRICS.indexOf(key) !== -1 && value.indexOf(key) === i
+  })
+  return keys.length ? keys : DEFAULT_METRICS
+}
+
+function needsNetwork(metrics) {
+  return metrics.indexOf("download") !== -1 || metrics.indexOf("upload") !== -1
+}
+
+function orderedParts(metrics, sys, net) {
+  var available = {}
+  sysParts(sys).concat(netParts(net)).forEach(function(part) {
+    available[part.metric] = part
+  })
+  return metrics.map(function(key) { return available[key] }).filter(Boolean)
+}
+
 // Bar text parts from system_info.py output: CPU / GPU? / RAM.
 function sysParts(sys) {
   if (!sys) return []
   var parts = []
-  parts.push({ icon: ICONS.cpu, color: COLORS.cpu, text: clampPercent(sys.cpu) + "%" })
+  parts.push({ metric: "cpu", icon: ICONS.cpu, color: COLORS.cpu, text: clampPercent(sys.cpu) + "%" })
   if (sys.gpu !== null && sys.gpu !== undefined && isFinite(Number(sys.gpu))) {
-    parts.push({ icon: ICONS.gpu, color: COLORS.gpu, text: clampPercent(sys.gpu) + "%" })
+    parts.push({ metric: "gpu", icon: ICONS.gpu, color: COLORS.gpu, text: clampPercent(sys.gpu) + "%" })
   }
-  parts.push({ icon: ICONS.mem, color: COLORS.mem, text: clampPercent(sys.memPercent) + "%" })
+  parts.push({ metric: "memory", icon: ICONS.mem, color: COLORS.mem, text: clampPercent(sys.memPercent) + "%" })
   return parts
 }
 
@@ -94,8 +117,8 @@ function netParts(net) {
   var eq = down === 0 ? "" : (down < 500 ? "▂" : "▇")
 
   return [
-    { icon: (ICONS.down + (eq ? " " + eq : "")), color: downColor, text: fmtRate(down) },
-    { icon: ICONS.up, color: COLORS.up, text: fmtRate(up) }
+    { metric: "download", icon: (ICONS.down + (eq ? " " + eq : "")), color: downColor, text: fmtRate(down) },
+    { metric: "upload", icon: ICONS.up, color: COLORS.up, text: fmtRate(up) }
   ]
 }
 
@@ -137,6 +160,9 @@ if (typeof module !== "undefined") {
     fmtBytes: fmtBytes,
     fmtRate: fmtRate,
     blockBar: blockBar,
+    metricList: metricList,
+    needsNetwork: needsNetwork,
+    orderedParts: orderedParts,
     sysParts: sysParts,
     netParts: netParts,
     barText: barText,
