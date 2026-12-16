@@ -15,7 +15,10 @@ BarWidget {
   moduleName: "cpu-net"
 
   property var sysData: null
-  property var netData: null
+  property var netSample: null
+  readonly property var metrics: Model.metricList(root.setting("metrics", null))
+  readonly property bool needsNetwork: Model.needsNetwork(root.metrics)
+  readonly property var netData: root.needsNetwork ? root.netSample : null
   property bool interactive: true
   property bool concealed: false
 
@@ -24,8 +27,8 @@ BarWidget {
   readonly property string netScript: Qt.resolvedUrl("net_speed.sh").toString().replace(/^file:\/\//, "")
 
   readonly property var parts: {
-    var all = Model.sysParts(root.sysData).concat(Model.netParts(root.netData))
-    // Vertical bars get a single compact slot: CPU only.
+    var all = Model.orderedParts(root.metrics, root.sysData, root.netData)
+    // Vertical bars get a single compact slot: the first available metric.
     return root.vertical ? all.slice(0, 1) : all
   }
   readonly property string barLabelText: Model.barText(parts)
@@ -66,7 +69,7 @@ BarWidget {
 
   function refresh() {
     if (!sysProc.running) sysProc.running = true
-    if (!netProc.running) netProc.running = true
+    if (root.needsNetwork && !netProc.running) netProc.running = true
   }
 
   // ---- Custom bar button (multi-color parts, so no single-label WidgetButton)
@@ -98,10 +101,14 @@ BarWidget {
   onBarChanged: syncClickRegistration()
   onSysDataChanged: updateTooltip()
   onNetDataChanged: updateTooltip()
+  onNeedsNetworkChanged: {
+    if (!needsNetwork) netSample = null
+  }
 
   Component.onCompleted: {
     syncClickRegistration()
-    refresh()
+    // Let the bar inject the widget settings before starting collectors.
+    Qt.callLater(root.refresh)
   }
   Component.onDestruction: if (registeredBar && registeredBar.unregisterClickTarget) registeredBar.unregisterClickTarget(root)
 
@@ -129,7 +136,7 @@ BarWidget {
     command: ["bash", root.netScript]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.netData = Model.parseJson(text)
+      onStreamFinished: if (root.needsNetwork) root.netSample = Model.parseJson(text)
     }
   }
 
